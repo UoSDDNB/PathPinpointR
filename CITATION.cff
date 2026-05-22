@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+authors:
+- family-names: "Ncholas"
+  given-names: "Moi taiga"
+  orcid: "https://orcid.org/0000-0002-5609-868X"
+
+title: "PathPinpointR"
+version: 1.0.0
+doi: https://doi.org/10.64898/2026.04.21.715327
+date-released: 2026-05-22
+url: "https://github.com/UoSDDNB/PathPinpointR"
