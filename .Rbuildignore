@@ -15,7 +15,7 @@
 ^LW122\.rds$
 ^environment\.yml$
 ^reference\.rds$
-^slingshot\.Rmd$
-^slingshot\.md$
+^synthetic-tutorial\.Rmd$
+^synthetic-tutorial\.md$
 ^test$
 ^trajectoryTutorial\.Rmd$
