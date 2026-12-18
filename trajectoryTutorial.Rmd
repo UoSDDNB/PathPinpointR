@@ -19,19 +19,39 @@ knitr::opts_chunk$set(
 ```
 
 # Building a trajectory for use with PPR
-## Introduction
-This tutorial covers how to build a trajectory for use with PPR. 
-We will use cellxgene to download single-cell RNA-seq data, 
-We will use `Seurat` to perform basic preprocessing and dimensionality reduction.
-We will use the `slingshot` package to infer the trajectory. 
-We will use `GeneSwitches` to identify switching genes.
 
-## activate the shared conda environment
+> **Work in progress:** this tutorial is still being written and is not ready to follow end to end.
+> It was developed on a shared HPC system, so some steps will not run elsewhere without changes:
+>
+> - File paths are hard-coded to `/mainfs/ddnb/...` and the dataset (`microgliaCSF1R.rds`) is not publicly available. Substitute your own data and paths.
+> - PathPinpointR is loaded with `devtools::load_all()` (from a source checkout) rather than `library(PathPinpointR)`.
+> - `find_switch_logistic_fastglm(..., show_warning = FALSE)` only works with GeneSwitches 1.0.0 (its `master` branch); GeneSwitches 2.0.0 removed this argument.
+> - The reference labels (idents) are not yet carried through to the saved switching genes (see [Next steps](#next-steps)).
+>
+> For a complete, working example of the PPR workflow, see the [synthetic-data tutorial](synthetic-tutorial.md).
+
+## Introduction
+
+This tutorial shows how to build your own reference trajectory for use with PathPinpointR (PPR). You will:
+
+1. download a single-cell RNA-seq dataset from [CELLxGENE](https://cellxgene.cziscience.com/).
+2. preprocess it and reduce its dimensions with `Seurat`.
+3. infer the trajectory and pseudotime with `slingshot`.
+4. identify switching genes along the trajectory with `GeneSwitches`.
+5. choose the number of switching genes and save the trajectory.
+6. test the trajectory by predicting the position of a proxy sample.
+
+## Activate the conda environment
+
+On the shared HPC system, activate the prepared conda environment:
 ```{bash}
 conda activate /mainfs/ddnb/hack_days/mar25/conda/pprTraj
 ```
 
-## Load the Required Packages
+## Load the required packages
+
+`load_all()` loads PathPinpointR from a local source checkout. If you have installed the package, use `library(PathPinpointR)` instead.
+
 ```{r install_packages, eval=FALSE}
 library("Seurat")
 library("SingleCellExperiment")
@@ -42,12 +62,13 @@ library(devtools)
 load_all()
 ```
 
-## Downloading Data from CellxGene
-Use `cellxgene` to retrieve data manually,
-Choose a dataset which represents a simple trajectory,
-download the data in the form of a Seurat object.
+## Download data from CELLxGENE
 
-## load data
+Browse [CELLxGENE](https://cellxgene.cziscience.com/) and download a dataset manually, as a Seurat object (`.rds`).
+Choose a dataset that represents a single, simple trajectory, such as cells progressing through one developmental or disease process.
+
+## Load the data
+
 ```{r load_data}
 # load the data
 seu <- readRDS("/mainfs/ddnb/hack_days/mar25/data/microgliaCSF1R.rds")
@@ -59,8 +80,10 @@ seu <- readRDS("/mainfs/ddnb/hack_days/mar25/data/microgliaCSF1R.rds")
 # seu <- subset(x = seu, downsample = 100)
 ```
 
-## Basic Seurat Preprocessing
-Run standard Seurat preprocessing steps: (if neccecary)
+## Basic Seurat preprocessing
+
+View the data on its UMAP, coloured by the label that describes progression (here, `Braak.stage`).
+Datasets downloaded from CELLxGENE are usually already normalised and include a UMAP, so the standard Seurat preprocessing steps are commented out. Run them only if your data needs them.
 
 ```{r preprocessing}
 # view the umap using seurat
@@ -72,7 +95,10 @@ DimPlot(seu, reduction = "umap", group.by = "Braak.stage")
 # seu <- RunPCA(seu)
 ```
 
-## Convert Seurat object to SingleCellExperiment
+## Convert the Seurat object to a SingleCellExperiment
+
+Slingshot and GeneSwitches work on `SingleCellExperiment` objects, so copy the expression matrix, cell metadata and UMAP across.
+
 ```{r convert_to_sce}
 sce    <- SingleCellExperiment(assays = list(expdata = seu@assays$RNA$counts))
 colData(sce) <- DataFrame(seu@meta.data)
@@ -80,7 +106,11 @@ reducedDims(sce)$UMAP <- seu@reductions$umap@cell.embeddings
 ```
 
 
-## Trajectory Inference with Slingshot
+## Infer the trajectory with Slingshot
+
+Slingshot fits a trajectory through the labelled groups of cells and gives each cell a pseudotime.
+If the direction of the trajectory is known, set `start.clus` and `end.clus`.
+GeneSwitches expects pseudotime in a column named `Pseudotime`, so it is copied there.
 
 ```{r slingshot}
 sce  <- slingshot(sce,
@@ -104,6 +134,12 @@ lines(SlingshotDataSet(sce), lwd = 2, col = "black")
 
 
 ## Identify switching genes with GeneSwitches
+
+GeneSwitches turns each gene's expression into an on/off state and finds the pseudotime at which each gene switches.
+
+First, choose a binarization cutoff. Plot a histogram of all expression values and pick a value that separates "off" (near zero) from "on". Here, 0.5 is used.
+Binarization and switch-fitting can be slow, so the results are saved to `.rds` files and can be reloaded later.
+
 ```{r geneSwitches}
 # Identify a cutoff for binarization, by plotting a histogram of gene expression
 hist(as.numeric(as.matrix(assays(sce)$expdata)),
@@ -149,7 +185,11 @@ switching_genes <- readRDS("/mainfs/ddnb/hack_days/mar25/data/TMPswitching_genes
 
 ```
 
-## Filter switching genes further 
+## Choose the number of switching genes
+
+Use `precision()` to find how many switching genes give the most accurate predictions. Lower mean inaccuracy is better.
+Start with a broad search and then narrow it down. For this dataset, 92 switching genes was the optimum.
+
 ```{r filter_switching_genes}
 #run PPR:precison
 precision <- precision(sce, plot = FALSE)
@@ -166,6 +206,9 @@ switching_genes <- filter_switchgenes(sce,
 ```
 
 ## Save the trajectory
+
+Everything PPR needs to predict positions on this trajectory is held in the `switching_genes` table, so the trajectory can be saved as a single CSV file.
+
 ```{r save_trajectory}
 # the information we need for PPR can be contained in a single table, save as csv
 write.csv(switching_genes, "/mainfs/ddnb/hack_days/mar25/traj/microgliaCSF1R.csv")
@@ -174,10 +217,13 @@ switching_genes <- read.csv("/mainfs/ddnb/hack_days/mar25/traj/microgliaCSF1R.cs
 ```
 
 
-## Make a proxy sample. 
-```{r load_data}
+## Make a proxy sample
+
+To test the trajectory, take a group of cells from the reference to act as a sample.
+Ordering the cells by pseudotime first means the proxy sample comes from one region of the trajectory.
+
+```{r make_proxy_sample}
 # extract 50 samples from sce.
-```{r}
 # order the cell in sce by their pseudotime 
 sce <- sce[, order(colData(sce)$Pseudotime)]
 
@@ -187,7 +233,10 @@ sce_proxy <- sce[, 50:100]
 ```
 
 
-## run PPR
+## Run PPR on the proxy sample
+
+Reduce the sample to the switching genes, binarize it with the same cutoff as the reference, then predict the position of each cell and plot the result.
+
 ```{r run_ppr}
 # First reduce the sample data to only include the switching genes.
 sample_sce <- reduce_counts_matrix(sce_proxy, switching_genes)
@@ -215,4 +264,6 @@ ppr_vioplot(ppr, sce, ident = "Braak.stage")
 
 ```
 
-# Reference Idents will need to be included in switching_genes.
+## Next steps
+
+- **Reference idents:** the reference labels (here, `Braak.stage`) will need to be included in the saved `switching_genes` table, so that results can be plotted against the reference without the full `sce` object.
