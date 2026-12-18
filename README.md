@@ -73,7 +73,7 @@ devtools::install_github("UoSDDNB/PathPinpointR")
 > 1.0.0, which is what `install_github("SGDDNB/GeneSwitches")` installs.
 
 > [!TIP]
-> **Alternative: install with conda**
+> **Alternative install using conda**
 >
 > The provided `environment.yml` sets up R with most dependencies.
 > Run these **bash** commands in a terminal (not in R):
@@ -86,17 +86,7 @@ devtools::install_github("UoSDDNB/PathPinpointR")
 > Rscript -e "devtools::install_github('UoSDDNB/PathPinpointR')"
 > ```
 
-### Development version
-
-The commands above install the latest stable release (the `master`
-branch). To try the latest changes, install from the `develop` branch
-instead:
-
-``` r
-devtools::install_github("UoSDDNB/PathPinpointR@develop")
-```
-
-## Quick start
+## Pseudocode Summary
 
 This is an **outline** of the main steps, to show how the functions fit
 together. It is not a complete, runnable example: see the
