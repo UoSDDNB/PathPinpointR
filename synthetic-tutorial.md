@@ -1,4 +1,4 @@
-<!-- README.md is generated from README.Rmd. Please edit that file -->
+<!-- synthetic-tutorial.md is generated from synthetic-tutorial.Rmd. Please edit that file -->
 
 # PathPinpointR
 
