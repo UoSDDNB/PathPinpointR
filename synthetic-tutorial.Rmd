@@ -397,5 +397,5 @@ In this tutorial you:
 
 ### Next steps
 
-- To apply PPR to real data, see the epiblast example in the [README](README.md).
+- To apply PPR to real data, see the [epiblast tutorial](epiblast-tutorial.md).
 - To build a reference trajectory from your own data, see the [trajectory-building tutorial](trajectoryTutorial.Rmd).
