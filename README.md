@@ -1,12 +1,7 @@
-
-<!-- README.md is generated from README.Rmd. Please edit that file -->
-
 # PathPinpointR
 
-[![GitHub R package
-version](https://img.shields.io/github/r-package/v/UoSDDNB/PathPinpointR)](https://github.com/UoSDDNB/PathPinpointR)
-[![License:
-GPL-3](https://img.shields.io/badge/License-GPL--3-blue.svg)](LICENSE.md)
+[![GitHub R package version](https://img.shields.io/github/r-package/v/UoSDDNB/PathPinpointR)](https://github.com/UoSDDNB/PathPinpointR)
+[![License: GPL-3](https://img.shields.io/badge/License-GPL--3-blue.svg)](LICENSE.md)
 [![DOI](https://img.shields.io/badge/DOI-10.64898%2F2026.04.21.715327-blue)](https://doi.org/10.64898/2026.04.21.715327)
 
 PathPinpointR (PPR) predicts where single-cell RNA-seq samples sit along
@@ -44,49 +39,6 @@ cells (`accuracy_test()`).
 
 ## Installation
 
-### Option 1: conda (recommended)
-
-The easiest way to set up PathPinpointR is with conda, which manages
-most dependencies for you.
-
-1.  Create the conda environment from the provided `environment.yml`
-    file:
-
-``` bash
-conda env create -f environment.yml
-```
-
-2.  Activate the environment:
-
-``` bash
-conda activate pathpinpointr
-```
-
-3.  Install the Bioconductor package that is not available through
-    conda:
-
-``` bash
-Rscript -e "BiocManager::install('DelayedMatrixStats')"
-```
-
-4.  Install GeneSwitches from GitHub:
-
-``` bash
-Rscript -e "devtools::install_github('SGDDNB/GeneSwitches')"
-```
-
-5.  Install PathPinpointR:
-
-``` bash
-Rscript -e "devtools::install_github('UoSDDNB/PathPinpointR')"
-```
-
-The conda environment includes R, the CRAN and Bioconductor dependencies
-(including Seurat, SingleCellExperiment, slingshot and monocle), and the
-build tools needed to install packages from source.
-
-### Option 2: manual installation
-
 Install the required CRAN and Bioconductor packages, then GeneSwitches:
 
 ``` r
@@ -115,12 +67,24 @@ Then install PathPinpointR:
 devtools::install_github("UoSDDNB/PathPinpointR")
 ```
 
-> **Windows users:**
-> [Rtools](https://cran.r-project.org/bin/windows/Rtools) is required to
-> install PathPinpointR and GeneSwitches from source.
+> **Windows users:** [Rtools](https://cran.r-project.org/bin/windows/Rtools) is required to install PathPinpointR and GeneSwitches from source.
 
 > **GeneSwitches version:** the tutorials are written for GeneSwitches
 > 1.0.0, which is what `install_github("SGDDNB/GeneSwitches")` installs.
+
+> [!TIP]
+> **Alternative: install with conda**
+>
+> The provided `environment.yml` sets up R with most dependencies.
+> Run these **bash** commands in a terminal (not in R):
+>
+> ```bash
+> conda env create -f environment.yml
+> conda activate pathpinpointr
+> Rscript -e "BiocManager::install('DelayedMatrixStats')"
+> Rscript -e "devtools::install_github('SGDDNB/GeneSwitches')"
+> Rscript -e "devtools::install_github('UoSDDNB/PathPinpointR')"
+> ```
 
 ### Development version
 
