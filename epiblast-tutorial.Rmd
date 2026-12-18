@@ -17,64 +17,32 @@ knitr::opts_chunk$set(
 
 # PathPinpointR tutorial: epiblast data
 
-This tutorial runs the PathPinpointR (PPR) workflow on real data: an integrated blastocyst dataset, filtered to epiblast cells.
-It predicts the developmental position of two samples (LW120 and LW122) on a reference trajectory.
+This tutorial runs the complete PathPinpointR (PPR) workflow on real single-cell RNA-seq data.
+The reference is a time course of human epiblast development, from day 5 to day 19.
+Using it, we predict the developmental position of two query samples, **LW120** and **LW122**.
 
 For an overview of PathPinpointR and its assumptions, see the [README](README.md).
-If you are new to PPR, the [synthetic-data tutorial](synthetic-tutorial.md) is a simpler place to start.
+If you are new to PPR, start with the [synthetic-data tutorial](synthetic-tutorial.md), which uses a smaller, simulated dataset.
 
-## Installation
+### What you will do
 
-### Option 1: Install using Conda (Recommended)
+1. Install and load the required packages.
+2. Download the example data and look at the reference.
+3. Convert the data to `SingleCellExperiment` objects.
+4. Order the reference cells along the trajectory (pseudotime) with [Slingshot](https://bioconductor.org/packages/slingshot/).
+5. Identify switching genes in the reference with [GeneSwitches](https://github.com/SGDDNB/GeneSwitches).
+6. Choose how many switching genes to use.
+7. Measure how accurately PPR predicts positions on the reference.
+8. Predict the position of each sample on the trajectory and visualise the results.
 
-The easiest way to set up PathPinpointR is using conda, which automatically manages all dependencies.
+> **Note:** two steps, binarizing the reference and fitting the switching genes, can take tens of minutes to run.
 
-1. **Create the conda environment** from the provided `environment.yml` file:
+## 1. Set up
 
-```bash
-conda env create -f environment.yml
-```
+### Install the required packages
 
-2. **Activate the environment**:
+Run the following code once. It installs any missing CRAN and Bioconductor packages, then GeneSwitches:
 
-```bash
-conda activate pathpinpointr
-```
-
-3. **Install additional Bioconductor packages** (not available via conda):
-
-```bash
-Rscript -e "BiocManager::install('DelayedMatrixStats')"
-```
-
-4. **Install GeneSwitches** (not available via conda, must be installed from GitHub):
-
-```bash
-Rscript -e "devtools::install_github('SGDDNB/GeneSwitches')"
-```
-
-5. **Install PathPinpointR**:
-
-```bash
-# From GitHub (recommended)
-Rscript -e "devtools::install_github('UoSDDNB/PathPinpointR')"
-
-# Or from local directory if you have the source code
-Rscript -e "devtools::install('.')"
-```
-
-The conda environment includes:
-- R (version 4.0+)
-- All CRAN dependencies (ggplot2, ggrepel, fastglm, plyr, RColorBrewer, ggridges, gridExtra, mixtools, vioplot, devtools, rmarkdown, BiocManager)
-- All Bioconductor dependencies (Biobase, SingleCellExperiment, SummarizedExperiment, slingshot, monocle)
-- Seurat (via conda-forge)
-- Build tools (gcc, gfortran, make)
-
-### Option 2: Manual Installation
-
-#### Install required packages
-
-Run the following code to load all packages neccecary for PPR & this vignette.
 ```{r}
 required_packages <- c("SingleCellExperiment", "Biobase", "fastglm", "ggplot2",
                        "monocle", "plyr", "RColorBrewer", "ggrepel", "ggridges",
@@ -82,29 +50,47 @@ required_packages <- c("SingleCellExperiment", "Biobase", "fastglm", "ggplot2",
                        "parallel", "RColorBrewer", "slingshot",
                        "DelayedMatrixStats")
 
-# for packages installed from CRAN
+# Install any missing packages that are available from CRAN
 new_packages <- required_packages[!(required_packages %in% installed.packages()[,"Package"])]
 if(length(new_packages)) install.packages(new_packages)
 
-# for packages installed from Bioconductor
+# Install any remaining packages from Bioconductor
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 new_packages <- required_packages[!(required_packages %in% installed.packages()[,"Package"])]
 if(length(new_packages)) BiocManager::install(new_packages)
 
-# for package "GeneSwitches"
+# Install GeneSwitches from GitHub
 devtools::install_github("SGDDNB/GeneSwitches")
 ```
-Rtools is required to install PathPinpointR and [GeneSwitches](https://github.com/SGDDNB/GeneSwitches) from source on Windows.
-You can download it here: https://cran.r-project.org/bin/windows/Rtools
 
+Then install PathPinpointR:
 
-#### install PathPinpointR
-You can install the development version of PathPinpointR using:
 ```{r}
 devtools::install_github("UoSDDNB/PathPinpointR")
 ```
 
-### Load the required packages
+> **Windows users:** [Rtools](https://cran.r-project.org/bin/windows/Rtools) is required to install PathPinpointR and GeneSwitches from source.
+
+> **GeneSwitches version:** this tutorial is written for GeneSwitches 1.0.0, which is what `install_github("SGDDNB/GeneSwitches")` installs.
+
+````{=gfm}
+> [!TIP]
+> **Alternative install using conda**
+>
+> The provided `environment.yml` sets up R with most dependencies.
+> Run these **bash** commands in a terminal (not in R):
+>
+> ```bash
+> conda env create -f environment.yml
+> conda activate pathpinpointr
+> Rscript -e "BiocManager::install('DelayedMatrixStats')"
+> Rscript -e "devtools::install_github('SGDDNB/GeneSwitches')"
+> Rscript -e "devtools::install_github('UoSDDNB/PathPinpointR')"
+> ```
+````
+
+### Load the packages
+
 ```{r}
 library(PathPinpointR)
 library(Seurat)
@@ -115,24 +101,34 @@ library(RColorBrewer)
 library(GeneSwitches)
 ```
 
-## Load the reference data
-The reference dataset is a Seurat object of a blastocyst dataset.
-The data is an integrated dataset of 8 studies.
-The data has been downsampled and filtered to only inlcude ebiblast cells.
+## 2. Load the data
+
+### Download the example data
+
+`get_example_data()` downloads three Seurat objects into your current working directory. Files that are already there are skipped.
+
+| File            | Contents |
+|-----------------|----------|
+| `reference.rds` | The reference: an integrated blastocyst dataset combining 8 studies, filtered to epiblast cells and downsampled. Each cell's day of development is stored in the `time` column. |
+| `LW120.rds`     | Query sample LW120. |
+| `LW122.rds`     | Query sample LW122. |
+
 ```{r}
-# download the example data
+# Download the example data to the working directory
 get_example_data()
 
-# Load the reference data to the environment
+# Load the reference
 reference_seu <- readRDS("./reference.rds")
-# Load the sample data to the environment
+# Load the two query samples into a list
 samples_seu <- lapply(c("./LW120.rds", "./LW122.rds"), readRDS)
-# name the samples in the list
+# Name the samples
 names(samples_seu) <- c("LW120", "LW122")
 ```
 
-#### View the reference UMAP plot
-Plot the reference data, colored by the day of development.
+### View the reference
+
+Plot the reference UMAP, colouring each cell by its day of development:
+
 ```{r}
 DimPlot(object = reference_seu,
         reduction = "umap",
@@ -143,30 +139,40 @@ DimPlot(object = reference_seu,
 ```{r, eval = TRUE, echo = FALSE}
 knitr::include_graphics("./man/figures/EPI-reference-dim-plot.png")
 ```
-The plot shows the development of the epiblast cells.
-Some labels are a mix of samples from different days.
 
-## Convert to SingleCellExperiment objects.
-Prior to running slingshot and GeneSwitches, 
-we need to convert the Seurat objects to SingleCellExperiment objects.
+The cells form a continuous path from day 5 (right) to days 16–19 (bottom left).
+Some labels group cells from more than one day, for example `D11.D12` and `D16.D19`.
+
+## 3. Convert to SingleCellExperiment objects
+
+Slingshot and GeneSwitches work on `SingleCellExperiment` objects rather than Seurat objects.
+For the reference, we copy across the RNA counts (stored as `expdata`, the name GeneSwitches expects), the cell metadata and the UMAP.
+For each sample, only the counts are needed.
+
 ```{r}
 reference_sce    <- SingleCellExperiment(assays = list(expdata = reference_seu@assays$RNA$counts))
 colData(reference_sce) <- DataFrame(reference_seu@meta.data)
 reducedDims(reference_sce)$UMAP <- reference_seu@reductions$umap@cell.embeddings
 
-# create an empty list to to store the sce sample objects
+# Create an empty list to hold the sample SingleCellExperiment objects
 samples_sce <- list()
-# Iterate through each Seurat object in the samples list
+# Loop through each Seurat object in the list of samples
 for (i in seq_along(samples_seu)){
-  # convert each sample to a SingleCellExperiment object & store in the list
+  # Convert the sample to a SingleCellExperiment object and add it to the list
   samples_sce[[i]] <- SingleCellExperiment(assays = list(expdata = samples_seu[[i]]@assays$RNA$counts))
 }
-# carry over the sample names from the Seurat objects.
+# Keep the sample names from the Seurat list
 names(samples_sce) <- names(samples_seu)
 ```
 
-## Run slingshot 
-Run slingshot on the reference data to produce pseudotime for each cell.
+## 4. Build the reference trajectory
+
+### Infer pseudotime with Slingshot
+
+Slingshot fits a trajectory through the reference clusters and gives each cell a *pseudotime*: its position along that trajectory.
+`start.clus` and `end.clus` set the direction, from the earliest cluster to the latest.
+GeneSwitches expects pseudotime in a column named `Pseudotime`, so we copy it there.
+
 ```{r}
 reference_sce  <- slingshot(reference_sce,
                             clusterLabels = "seurat_clusters",
@@ -174,18 +180,17 @@ reference_sce  <- slingshot(reference_sce,
                             end.clus = "1",
                             reducedDim = "UMAP")
 
-#Rename the Pseudotime column to work with GeneSwitches
+# Copy pseudotime into the column name that GeneSwitches expects
 colData(reference_sce)$Pseudotime <- reference_sce$slingPseudotime_1
 ```
 
-#### Plot the slingshot trajectory.
-The plot shows the trajectory of the blastocyst data,
-with cells colored by pseudotime.
+### Plot the trajectory
+
 ```{r}
-# Generate colors
+# Create a colour palette with one colour per pseudotime bin
 colors <- colorRampPalette(brewer.pal(11, "Spectral")[-6])(100)
 plotcol <- colors[cut(reference_sce$slingPseudotime_1, breaks = 100)]
-# Plot the data
+# Plot the UMAP coloured by pseudotime, with the fitted trajectory in black
 plot(reducedDims(reference_sce)$UMAP, col = plotcol, pch = 16, asp = 1)
 lines(SlingshotDataSet(reference_sce), lwd = 2, col = "black")
 ```
@@ -194,34 +199,42 @@ lines(SlingshotDataSet(reference_sce), lwd = 2, col = "black")
 knitr::include_graphics("./man/figures/EPI-slingshot.png")
 ```
 
+Cells are coloured by pseudotime, from red (early) to blue (late), and the black line shows the fitted trajectory.
+It runs in the same direction as the days of development in the previous plot.
 
-## Binarize the Gene Expression Data
-Using the package [GeneSwitches](https://github.com/SGDDNB/GeneSwitches),
-binarize the gene expression data of the reference and query data-sets,
-with a cutoff of 1.
+## 5. Identify switching genes in the reference
+
+### Binarize expression and fit switching points
+
+GeneSwitches turns each gene's expression into a simple on/off state.
+A gene counts as *on* in a cell when its expression is above `binarize_cutoff`, here 1.
+GeneSwitches then fits a logistic model to each gene to find the pseudotime at which it switches on or off.
+
 ```{r, eval=FALSE}
-# binarize the expression data of the reference
+# Binarize the reference expression data
 reference_sce <- binarize_exp(reference_sce,
                               fix_cutoff = TRUE,
                               binarize_cutoff = 1,
                               ncores = 1)
 
-# Find the switching point of each gene in the reference data
+# Find the pseudotime at which each gene switches
 reference_sce <- find_switch_logistic_fastglm(reference_sce,
                                               downsample = TRUE,
                                               show_warning = FALSE)
 ```
-Note: both binatize_exp() and find_switch_logistic_fastglm(),
-are time consuming processes and may take tens of minutes to run.
 
-## Visualise the switching genes
-generate a list of switching genes, and visualise them on a pseudo timeline.
+> **Note:** `binarize_exp()` and `find_switch_logistic_fastglm()` are slow and can take tens of minutes to run.
+
+### Visualise the switching genes
+
+Extract every switching gene and plot where each one switches along the trajectory:
+
 ```{r}
 switching_genes <- filter_switchgenes(reference_sce,
                                       allgenes = TRUE,
                                       r2cutoff = 0)
 
-# Plot the timeline using plot_timeline_ggplot
+# Plot each gene's switching point on a pseudotime timeline
 plot_timeline_ggplot(switching_genes,
                      timedata = colData(reference_sce)$Pseudotime,
                      txtsize = 3)
@@ -231,7 +244,14 @@ plot_timeline_ggplot(switching_genes,
 knitr::include_graphics("./man/figures/EPI-timeline-plot1.png")
 ```
 
-Indervidual switching genes can be visualised using Seurat's FeaturePlot function.
+How to read this plot:
+
+- **x-axis:** the pseudotime at which each gene switches.
+- **y-axis:** how well the switch fits the data (R²). Genes that switch on are plotted above the line and genes that switch off are plotted below it.
+
+To check a switching gene, plot its expression on the reference UMAP with Seurat's `FeaturePlot()`.
+Here we plot the best-fitting switching gene, the first in `switching_genes`:
+
 ```{r}
 FeaturePlot(reference_seu, features = switching_genes$geneID[1], reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle(switching_genes$geneID[1])
 ```
@@ -240,9 +260,21 @@ FeaturePlot(reference_seu, features = switching_genes$geneID[1], reduction = "um
 knitr::include_graphics("./man/figures/EPI-featureplot_top_SG_seurat.png")
 ```
 
+The top gene, KHDC1L, is expressed in the earlier part of the trajectory and switches off in the latest cells (bottom left).
 
-## Select a number of switching genes
-Using the PPR function precision():
+## 6. Choose the number of switching genes
+
+The number of switching genes you use has a large effect on how accurate PPR is:
+
+- Too many: uninformative genes add noise.
+- Too few: informative genes are left out.
+
+`precision()` helps you find the best number.
+For each candidate number of genes, it predicts the position of the reference cells and reports the mean inaccuracy, which is the average distance between each cell's predicted and true positions.
+**Lower is better.**
+
+Start with the default broad search, which tests 0 to 500 genes in steps of 25:
+
 ```{r}
 precision(reference_sce)
 ```
@@ -251,7 +283,9 @@ precision(reference_sce)
 knitr::include_graphics("./man/figures/EPI-precision1_plot.png")
 ```
 
-Narrow down the search to find the optimum number of switching genes.
+Inaccuracy is lowest at around 100 genes and rises again as more genes are added.
+Next, narrow the search to the range around that minimum, in steps of 1:
+
 ```{r}
 precision(reference_sce, n_sg_range = seq(50, 150, 1))
 ```
@@ -260,19 +294,23 @@ precision(reference_sce, n_sg_range = seq(50, 150, 1))
 knitr::include_graphics("./man/figures/EPI-precision2_plot.png")
 ```
 
-## Filter and re-visualise the switching genes.
+The number of genes with the lowest inaccuracy is labelled on the plot.
+
+### Keep the top switching genes
+
+For this dataset, the optimum is **114** switching genes, so we keep the 114 best-fitting genes:
+
 ```{r}
 switching_genes <- filter_switchgenes(reference_sce,
                                       allgenes = TRUE,
                                       r2cutoff = 0,
                                       topnum = 114)
 ```
-Note: The number of switching genes significantly affects the accuracy of PPR.\
-  too many will reduce the accuracy by including uninformative genes/noise. \
-  too few will reduce the accuracy by excluding informative genes. \
-The using precision(), 114 is found to be the optimum for this data. \
+
+Plot the timeline again to check the filtered set:
+
 ```{r}
-# Plot the timeline using plot_timeline_ggplot
+# Plot the filtered switching genes on the timeline
 plot_timeline_ggplot(switching_genes,
                      timedata = colData(reference_sce)$Pseudotime,
                      txtsize = 3)
@@ -282,18 +320,18 @@ plot_timeline_ggplot(switching_genes,
 knitr::include_graphics("./man/figures/EPI-timeline-plot2.png")
 ```
 
-## Measure accuracy
-We can calculate the accuracy of PPR in the given trajectory by comparing the 
-predicted position of the reference cells to their pseudotimes defined by slingshot.
-the accuracy can be visualised using `acuracy_test`.
+## 7. Measure accuracy on the reference
+
+Before predicting the samples, check how well PPR works on this trajectory.
+Here we predict the position of every reference cell and compare it with the pseudotime that Slingshot assigned.
 
 ```{r}
-# reduce the reference data to only include the switching genes.
+# Keep only the selected switching genes in the reference
 reference_reduced_sce <- reduce_counts_matrix(reference_sce, switching_genes)
-# predict the position of cells in the reference trajectory.
+# Predict the position of each reference cell on the trajectory
 reference_ppr <- predict_position(reference_reduced_sce, switching_genes)
 
-# plot the accuracy of the prediction
+# Compare predicted and true positions, and plot the result
 accuracy_test(reference_ppr, reference_sce, plot = TRUE)
 ```
 
@@ -301,14 +339,20 @@ accuracy_test(reference_ppr, reference_sce, plot = TRUE)
 knitr::include_graphics("./man/figures/EPI-accuracy_plot.png")
 ```
 
+The histogram shows, for each cell, how far the predicted position is from its true position on the 0–100 trajectory scale.
+Most cells are placed close to their true position, with a mean distance of about 9.
 
-## Binarize the sample data
-Binarize the gene expression data of the samples.
+## 8. Predict the position of the samples
+
+### Binarize the sample data
+
+First, reduce each sample to the selected switching genes. Then binarize its expression with the same cutoff as the reference.
+
 ```{r}
-# First reduce the sample data to only include the switching genes.
+# Keep only the selected switching genes in each sample
 samples_sce <- lapply(samples_sce, reduce_counts_matrix, switching_genes)
 
-# binarize the expression data of the samples
+# Binarize each sample's expression data
 samples_binarized <- lapply(samples_sce,
                             binarize_exp,
                             fix_cutoff = TRUE,
@@ -316,29 +360,37 @@ samples_binarized <- lapply(samples_sce,
                             ncores = 1)
 ```
 
-## Predict Position
-Produce an estimate for the position of each cell in each sample.
-The prediction is stored as a PPR_OBJECT.
+### Predict positions
+
+`predict_position()` estimates the position of every cell in each sample.
+For each sample, the result is stored as a `PPR_OBJECT`.
+
 ```{r}
-# Iterate through each Seurat object in the predicting their positons,
-# on the reference trajectory, using PathPinpointR.
+# Predict the position of each sample's cells on the reference trajectory
 samples_ppr <- lapply(samples_binarized, predict_position, switching_genes)
 ```
 
+### Detailed plot
 
-## Plotting the predicted position of each sample:
-plot the predicted position of each sample on the reference trajectory.
+PPR plots are built in layers:
+
+- `ppr_plot()` draws an empty canvas.
+- `reference_idents()` shows where each reference group (here, each day) lies along the trajectory.
+- `sample_prediction()` adds a sample's predicted position. Here, `Sample 1` is LW120 and `Sample 2` is LW122.
+- `switching_times()` marks the points where selected genes switch.
+
+The code below builds the plot layer by layer:
+
 ```{r}
-# show the predicted position of the first sample
-# include the position of cells in the reference data, by a given label.
+# Draw the canvas, the reference days, and the first sample (LW120)
 ppr_plot() +
   reference_idents(reference_sce, "time") +
   sample_prediction(samples_ppr[[1]], label = "Sample 1", col = "red")
 
-# show the predicted position of the second sample
+# Add the second sample (LW122)
 sample_prediction(samples_ppr[[2]], label = "Sample 2", col = "blue")
 
-# show the points at which selected genes switch.
+# Mark where three selected genes switch
 switching_times(c("TKTL1", "CYYR1", "KHDC1L"), switching_genes)
 ```
 
@@ -346,7 +398,17 @@ switching_times(c("TKTL1", "CYYR1", "KHDC1L"), switching_genes)
 knitr::include_graphics("./man/figures/EPI-sample1.png")
 ```
 
-A simpler plot of your results can be generated with the function ppr_vioplot().
+How to read this plot:
+
+- **Top panel:** the spread of pseudotime for each reference day.
+- **Lines:** each sample's PPR score at every position on the trajectory. A higher score means more of the sample's switching genes agree with that position.
+- **Dashed coloured lines:** each sample's predicted position, where its score peaks. LW122 peaks at about 28 and LW120 at about 38, which lines up with days 6–7 of the reference.
+- **Dashed black lines:** the switching points of the selected genes.
+
+### Summary plot
+
+For a quick overview, `ppr_vioplot()` draws one violin per sample and one per reference day, all on the same trajectory axis:
+
 ```{r}
 ppr_vioplot(samples_ppr, reference_sce, ident = "time")
 ```
@@ -354,3 +416,21 @@ ppr_vioplot(samples_ppr, reference_sce, ident = "time")
 ```{r eval = TRUE, echo = FALSE}
 knitr::include_graphics("./man/figures/EPI-PPR-vioplot.png")
 ```
+
+Both samples sit between the day 6 and day 7 reference cells, with LW122 placed slightly earlier than LW120.
+
+## Summary
+
+In this tutorial you:
+
+1. downloaded a reference of epiblast development and two query samples.
+2. inferred pseudotime for the reference with Slingshot.
+3. binarized the reference expression data and identified switching genes with GeneSwitches.
+4. chose the optimum number of switching genes with `precision()`.
+5. measured the accuracy of PPR on the reference with `accuracy_test()`.
+6. predicted the developmental position of each sample and visualised the results.
+
+### Next steps
+
+- To build a reference trajectory from your own data, see the [trajectory-building tutorial](trajectoryTutorial.Rmd) (work in progress).
+- For details of each function, see its help page, for example `?predict_position`.
