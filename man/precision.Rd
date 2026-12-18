@@ -20,6 +20,6 @@ a plot of the precision df.
 }
 \description{
 Used to find the optimum number of switching genes. This function is often
-iterated over in the PathPinpointR pipeline. Refer to "README.Rmd" for an
+iterated over in the PathPinpointR pipeline. Refer to "epiblast-tutorial.Rmd" for an
 example workflow using different topnum values.
 }

@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 authors:
-- family-names: "Ncholas"
-  given-names: "Moi taiga"
+- family-names: "Nicholas"
+  given-names: "Moi Taiga"
   orcid: "https://orcid.org/0000-0002-5609-868X"
 
 title: "PathPinpointR"
