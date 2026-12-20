@@ -27,7 +27,7 @@ vignette.
     required_packages <- c("SingleCellExperiment", "Biobase", "fastglm", "ggplot2",
                            "monocle", "plyr", "RColorBrewer", "ggrepel", "ggridges",
                            "gridExtra", "devtools", "mixtools", "Seurat",
-                           "parallel", "RColorBrewer", "mclust")
+                           "parallel", "RColorBrewer", "mclust", "remotes")
 
     ## for packages "fastglm", "ggplot2", "plyr", "RColorBrewer",
     # "ggrepel", "ggridges", "gridExtra", "mixtools"
