@@ -51,7 +51,7 @@ packages, then installs GeneSwitches from GitHub.
 ``` r
 required_packages <- c("SingleCellExperiment", "Biobase", "fastglm", "ggplot2",
                        "monocle", "plyr", "RColorBrewer", "ggrepel", "ggridges",
-                       "gridExtra", "devtools", "mixtools", "Seurat",
+                       "gridExtra", "devtools", "remotes", "mixtools", "Seurat",
                        "parallel", "RColorBrewer", "mclust", "slingshot",
                        "DelayedMatrixStats")
 
