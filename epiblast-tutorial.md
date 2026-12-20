@@ -252,16 +252,15 @@ How to read this plot:
   below it.
 
 To check a switching gene, plot its expression on the reference UMAP
-with Seurat’s `FeaturePlot()`. Here we plot the best-fitting switching
-gene, the first in `switching_genes`:
+with Seurat’s `FeaturePlot()`. Here we plot the switching gene KHDC1L:
 
 ``` r
-FeaturePlot(reference_seu, features = switching_genes$geneID[1], reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle(switching_genes$geneID[1])
+FeaturePlot(reference_seu, features = "KHDC1L", reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle("KHDC1L")
 ```
 
 <img src="./man/figures/EPI-featureplot_top_SG_seurat.png" alt="" width="100%" />
 
-The top gene, KHDC1L, is expressed in the earlier part of the trajectory
+KHDC1L is expressed in the earlier part of the trajectory
 and switches off towards the end (bottom left).
 
 ## 6. Choose the number of switching genes
