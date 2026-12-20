@@ -254,7 +254,7 @@ Indervidual switching genes can be visualised using Seurat’s FeaturePlot
 function.
 
 ``` r
-FeaturePlot(reference_seu, features = switching_genes$geneID[1], reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle(switching_genes$geneID[1])
+FeaturePlot(reference_seu, features = "KHDC1L", reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle("KHDC1L")
 ```
 
 <img src="./man/figures/README-featureplot_top_SG_seurat.png" alt="" width="100%" />

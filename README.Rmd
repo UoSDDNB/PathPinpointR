@@ -241,7 +241,7 @@ knitr::include_graphics("./man/figures/README-timeline-plot1.png")
 
 Indervidual switching genes can be visualised using Seurat's FeaturePlot function.
 ```{r}
-FeaturePlot(reference_seu, features = switching_genes$geneID[1], reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle(switching_genes$geneID[1])
+FeaturePlot(reference_seu, features = "KHDC1L", reduction = "umap", min.cutoff = "q10", max.cutoff = "q90") + ggtitle("KHDC1L")
 ```
 
 ```{r, eval = TRUE, echo = FALSE}
