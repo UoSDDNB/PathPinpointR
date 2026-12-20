@@ -1,7 +1,6 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^LICENSE\.md$
-^README\.Rmd$
 ^_pkgdown\.yml$
 ^docs$
 ^pkgdown$
@@ -15,7 +14,9 @@
 ^LW122\.rds$
 ^environment\.yml$
 ^reference\.rds$
-^slingshot\.Rmd$
-^slingshot\.md$
+^epiblast-tutorial\.Rmd$
+^epiblast-tutorial\.md$
+^synthetic-tutorial\.Rmd$
+^synthetic-tutorial\.md$
 ^test$
 ^trajectoryTutorial\.Rmd$
