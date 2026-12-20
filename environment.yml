@@ -18,6 +18,7 @@ dependencies:
   - r-mixtools
   - r-vioplot
   - r-devtools
+  - r-remotes
   - r-rmarkdown
   - r-biocmanager
   

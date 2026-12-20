@@ -40,7 +40,7 @@ Bioconductor packages, then GeneSwitches:
 ``` r
 required_packages <- c("SingleCellExperiment", "Biobase", "fastglm", "ggplot2",
                        "monocle", "plyr", "RColorBrewer", "ggrepel", "ggridges",
-                       "gridExtra", "devtools", "mixtools", "Seurat",
+                       "gridExtra", "devtools", "remotes", "mixtools", "Seurat",
                        "parallel", "RColorBrewer", "slingshot",
                        "DelayedMatrixStats")
 
